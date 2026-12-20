@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 from src.embeddings import (
     build_safe_prompt,
     create_vector_store,
+    ensure_vector_store,
     get_embeddings,
     reload_vector_store,
     similarity_search,
@@ -29,6 +30,34 @@ from langchain_chroma import Chroma
 
 
 class PersistedVectorStoreReloadTest(unittest.TestCase):
+    def test_missing_store_is_created_from_knowledge_base(self):
+        store = MagicMock()
+        store._collection.count.return_value = 4
+        with TemporaryDirectory() as temporary_directory:
+            persist_directory = Path(temporary_directory) / "chroma_db"
+            with (
+                patch(
+                    "src.embeddings.CHROMA_PERSIST_DIRECTORY",
+                    str(persist_directory),
+                ),
+                patch("src.ingestion.load_documents", return_value=["document"]) as load,
+                patch(
+                    "src.ingestion.prepare_chunks",
+                    return_value=["chunk"],
+                ) as prepare,
+                patch(
+                    "src.embeddings.create_vector_store",
+                    return_value=store,
+                ) as create,
+            ):
+                ensured_store, document_count = ensure_vector_store()
+
+        self.assertIs(ensured_store, store)
+        self.assertEqual(document_count, 4)
+        load.assert_called_once_with()
+        prepare.assert_called_once_with(["document"])
+        create.assert_called_once_with(["chunk"])
+
     def test_reload_preserves_chunk_count(self):
         """Reloading from disk must not change or re-embed the stored chunks."""
         store = Chroma(
@@ -45,14 +74,14 @@ class PersistedVectorStoreReloadTest(unittest.TestCase):
 
 class SimilaritySearchPromptTest(unittest.TestCase):
     def test_overlong_query_is_rejected_before_retrieval(self):
-        with patch("src.retrieval.reload_vector_store") as reload:
+        with patch("src.retrieval.ensure_vector_store") as reload:
             with self.assertRaisesRegex(ValueError, "too long"):
                 retrieve_context("x" * 2001)
 
             reload.assert_not_called()
 
     def test_retrieval_requests_scored_top_three(self):
-        with patch("src.retrieval.reload_vector_store") as reload:
+        with patch("src.retrieval.ensure_vector_store") as reload:
             store = MagicMock()
             store.similarity_search_with_score.return_value = []
             reload.return_value = (store, 60)

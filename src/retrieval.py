@@ -1,4 +1,4 @@
-from .embeddings import reload_vector_store
+from .embeddings import ensure_vector_store
 from pathlib import Path
 
 from .source_metadata import get_source_description
@@ -109,7 +109,7 @@ def retrieve_context(query, k=3):
     if not isinstance(k, int) or k <= 0:
         raise ValueError("k must be a positive integer.")
 
-    vector_store, _ = reload_vector_store()
+    vector_store, _ = ensure_vector_store()
     return vector_store.similarity_search_with_score(query, k=k)
 
 

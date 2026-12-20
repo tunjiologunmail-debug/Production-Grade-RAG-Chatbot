@@ -1,4 +1,5 @@
 from datetime import datetime
+import os
 import sys
 
 import streamlit as st
@@ -39,6 +40,25 @@ def validate_question(question):
             f"Please shorten your question to {MAX_QUERY_LENGTH} characters or fewer."
         )
     return cleaned_question
+
+
+def configure_openai_api_key():
+    """Load the API key from Streamlit secrets when it is not in the environment."""
+    if os.environ.get("OPENAI_API_KEY"):
+        return
+
+    try:
+        api_key = st.secrets["OPENAI_API_KEY"]
+    except (FileNotFoundError, KeyError) as error:
+        raise RuntimeError(
+            "Set OPENAI_API_KEY in the Streamlit app's Secrets settings."
+        ) from error
+
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise RuntimeError(
+            "Set a non-empty OPENAI_API_KEY in the Streamlit app's Secrets settings."
+        )
+    os.environ["OPENAI_API_KEY"] = api_key.strip()
 
 
 def answer_query(query, compare=False):
@@ -114,6 +134,7 @@ def render_chat_interface():
 
     try:
         with st.spinner("Searching the knowledge base..."):
+            configure_openai_api_key()
             answer, sources = run_rag_pipeline(cleaned_question, k=3)
     except (OpenAIError, FileNotFoundError, RuntimeError, ValueError) as error:
         st.error(f"Could not answer this question: {error}")

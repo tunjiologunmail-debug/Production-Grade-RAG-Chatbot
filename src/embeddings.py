@@ -1,5 +1,6 @@
 import hashlib
 import json
+from threading import Lock
 
 from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
@@ -16,6 +17,8 @@ load_dotenv()
 # Use the same embedding model for indexing and querying to keep representations
 # consistent and retrieval results reliable.
 embeddings = None
+CHROMA_PERSIST_DIRECTORY = "./chroma_db"
+_vector_store_initialization_lock = Lock()
 
 
 def get_embeddings():
@@ -46,7 +49,7 @@ def create_vector_store(chunks):
         serialized_identity = json.dumps(identity, sort_keys=True, default=str)
         chunk_ids.append(hashlib.sha256(serialized_identity.encode("utf-8")).hexdigest())
 
-    persist_directory = "./chroma_db"
+    persist_directory = CHROMA_PERSIST_DIRECTORY
     sqlite_file = Path(persist_directory) / "chroma.sqlite3"
     if sqlite_file.is_file():
         # Remove chunks that are no longer in the current data folder, including
@@ -86,7 +89,7 @@ def create_vector_store(chunks):
 # Reload and Validate Store
 def reload_vector_store(expected_chunk_count=None):
     """Reload an existing store and validate its chunk count without re-embedding."""
-    persist_directory = "./chroma_db"
+    persist_directory = CHROMA_PERSIST_DIRECTORY
     if not (Path(persist_directory) / "chroma.sqlite3").is_file():
         raise FileNotFoundError(
             f"No persisted Chroma store found at '{persist_directory}'."
@@ -106,6 +109,26 @@ def reload_vector_store(expected_chunk_count=None):
         )
 
     return persisted_store, document_count
+
+
+def ensure_vector_store():
+    """Load the persisted store, creating it from the knowledge base if missing."""
+    sqlite_file = Path(CHROMA_PERSIST_DIRECTORY) / "chroma.sqlite3"
+    if sqlite_file.is_file():
+        return reload_vector_store()
+
+    with _vector_store_initialization_lock:
+        if sqlite_file.is_file():
+            return reload_vector_store()
+
+        try:
+            from .ingestion import load_documents, prepare_chunks
+        except ImportError:
+            from ingestion import load_documents, prepare_chunks
+
+        chunks = prepare_chunks(load_documents())
+        vector_store = create_vector_store(chunks)
+        return vector_store, vector_store._collection.count()
 
 
 # Similarity Search

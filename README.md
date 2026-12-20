@@ -61,6 +61,19 @@ cp .env.example .env
 Replace `your-openai-api-key` in `.env` with a valid API key. `.env` is ignored
 by Git and must not be committed.
 
+## Streamlit Community Cloud
+
+In the app's **Settings > Secrets**, add the key in TOML format:
+
+```toml
+OPENAI_API_KEY = "your-openai-api-key"
+```
+
+The generated `chroma_db/` directory is ignored by Git and is not included in
+the deployment. If the store is missing, the app builds it from the committed
+files in `data/` on the first question. This makes embedding API calls and may
+incur usage charges when the app's filesystem is reset.
+
 ## Run
 
 Start the web chat:
