@@ -1,6 +1,7 @@
 from datetime import datetime
 import os
 import sys
+from pathlib import Path
 
 import streamlit as st
 from openai import OpenAIError
@@ -28,6 +29,233 @@ FAQ_QUESTIONS = [
     "Do you offer TV wall mounting?",
     "Which products are available refurbished?",
 ]
+
+APP_STYLES = """
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #f2f5ff;
+  --muted: #aab8d2;
+  --navy: #0b1224;
+  --panel: #111d35;
+  --panel-raised: #182744;
+  --teal: #65e6d0;
+  --blue: #84a9ff;
+}
+
+.stApp {
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 87% 5%, rgba(63, 91, 164, .26), transparent 34rem),
+    radial-gradient(ellipse at 12% 35%, rgba(25, 129, 128, .09), transparent 28rem),
+    linear-gradient(135deg, #0b1224 0%, #101a33 58%, #17264a 100%);
+}
+
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"] {
+  background: transparent;
+}
+
+[data-testid="stHeader"] {
+  height: 2.5rem;
+}
+
+.block-container {
+  max-width: 1240px;
+  padding: 1.25rem 2rem 2rem;
+}
+
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #101b32 0%, #0d172b 100%);
+  border-right: 1px solid rgba(147, 168, 211, .13);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+  padding: 1.35rem 1rem 2rem;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .25rem .4rem 1.6rem;
+  border-bottom: 1px solid rgba(147, 168, 211, .14);
+  margin-bottom: 1.6rem;
+}
+
+.brand-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid rgba(101, 230, 208, .4);
+  border-radius: 13px;
+  color: #a9f2e5;
+  background: linear-gradient(145deg, rgba(42, 105, 117, .55), rgba(44, 64, 112, .65));
+  font-size: .82rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+}
+
+.brand-name {
+  color: #f0f4ff;
+  font-size: .91rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.brand-subtitle {
+  display: block;
+  margin-top: .16rem;
+  color: #8293b7;
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.sidebar-kicker,
+.eyebrow,
+.conversation-kicker {
+  color: #92a4c7;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.sidebar-heading {
+  margin: .4rem 0 .25rem;
+  color: #f0f4ff;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.sidebar-description {
+  margin: 0 0 1.1rem;
+  color: #93a2bf;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+[data-testid="stSidebar"] button {
+  min-height: 2.7rem;
+  border: 1px solid rgba(117, 142, 190, .23);
+  border-radius: 11px;
+  color: #d7e1f5 !important;
+  background: rgba(25, 40, 67, .78);
+  font-size: .82rem;
+  text-align: left;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+
+[data-testid="stSidebar"] button:hover {
+  border-color: rgba(101, 230, 208, .62);
+  background: #203453;
+  transform: translateY(-1px);
+}
+
+.conversation-kicker {
+  margin: .1rem 0 .4rem;
+}
+
+.welcome-card {
+  margin: .3rem 0 .65rem;
+  padding: .62rem .9rem;
+  border: 1px solid rgba(117, 142, 190, .2);
+  border-radius: 15px;
+  background: rgba(17, 29, 53, .58);
+}
+
+.welcome-card strong {
+  display: block;
+  margin-bottom: .12rem;
+  color: #e7edfc;
+  font-size: .82rem;
+}
+
+.welcome-card span {
+  color: #aab8d2;
+  font-size: .75rem;
+  line-height: 1.35;
+}
+
+[data-testid="stChatMessage"] {
+  margin-bottom: .75rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(117, 142, 190, .2);
+  border-radius: 16px;
+  background: rgba(17, 29, 53, .84);
+}
+
+[data-testid="stChatMessage"] p {
+  color: #edf2ff;
+}
+
+[data-testid="stChatMessage"] [data-testid="stCaptionContainer"] {
+  color: #91a1c0;
+}
+
+[data-testid="stChatInput"] {
+  border: 1px solid #17345b !important;
+  border-radius: 16px;
+  background: #ffffff !important;
+  box-shadow: 0 12px 40px rgba(1, 8, 24, .2);
+}
+
+[data-testid="stBottom"] {
+  background: linear-gradient(180deg, rgba(11, 18, 36, 0), #0b1224 24%);
+}
+
+[data-testid="stBottom"] [data-testid="stChatInput"],
+[data-testid="stBottom"] [data-baseweb="textarea"],
+[data-testid="stChatInput"] [data-baseweb="textarea"] {
+  background: #ffffff !important;
+}
+
+[data-testid="stChatInput"]:focus-within {
+  border-color: #17345b !important;
+  box-shadow: 0 0 0 3px rgba(23, 52, 91, .12);
+}
+
+[data-testid="stChatInput"] textarea {
+  color: #17233c !important;
+  -webkit-text-fill-color: #17233c !important;
+  caret-color: #17233c;
+}
+
+[data-testid="stChatInput"] textarea::placeholder {
+  color: #20385f !important;
+  -webkit-text-fill-color: #20385f !important;
+}
+
+[data-testid="stChatInput"] button {
+  border: 1px solid #102a4c !important;
+  color: #ffffff !important;
+  background: #102a4c !important;
+  background-image: none !important;
+}
+
+[data-testid="stChatInput"] button svg {
+  color: #ffffff !important;
+}
+
+[data-testid="stChatInput"] button svg path {
+  stroke: #ffffff !important;
+}
+
+[data-testid="stAlert"] {
+  border: 1px solid rgba(255, 143, 143, .25);
+  border-radius: 12px;
+  background: rgba(92, 36, 54, .38);
+}
+
+@media (max-width: 850px) {
+  .block-container {
+    padding: 1rem 1.1rem 2rem;
+  }
+}
+</style>
+"""
 
 
 def validate_question(question):
@@ -86,21 +314,71 @@ def main():
 
 
 def render_chat_interface():
-    """Render a minimal chat interface with persistent conversation history."""
-    st.set_page_config(page_title="Pat Electronics Support")
-    st.title("Pat Electronics Support")
-    st.caption("Ask a question about our products, returns, or company.")
+    """Render the branded support chat with persistent conversation history."""
+    st.set_page_config(
+        page_title="Pat Electronics Support",
+        page_icon="💬",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+    st.markdown(APP_STYLES, unsafe_allow_html=True)
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    hero_svg = (
+        Path(__file__).resolve().parent / "assets" / "readme-hero.svg"
+    ).read_text(encoding="utf-8")
+    st.iframe(
+        f"""
+        <!doctype html>
+        <html>
+          <head>
+            <style>
+              html, body {{ margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }}
+              svg {{ display: block; width: 100%; height: 100%; }}
+            </style>
+          </head>
+          <body>{hero_svg}</body>
+        </html>
+        """,
+        width="stretch",
+        height=390,
+        alt="Pat Electronics support assistant, grounded in its knowledge base",
+    )
+
     with st.sidebar:
-        st.subheader("Frequently asked questions")
-        st.caption("Select a question to fill the chat box.")
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+              <div class="brand-mark">PE</div>
+              <div class="brand-name">Pat Electronics
+                <span class="brand-subtitle">SUPPORT ASSISTANT</span>
+              </div>
+            </div>
+            <div class="sidebar-kicker">QUICK START</div>
+            <div class="sidebar-heading">Common questions</div>
+            <p class="sidebar-description">Choose a prompt to fill the chat input.</p>
+            """,
+            unsafe_allow_html=True,
+        )
         for index, faq in enumerate(FAQ_QUESTIONS):
             if st.button(faq, key=f"faq_{index}", use_container_width=True):
                 st.session_state["chat_question_input"] = faq
                 st.rerun()
+
+    st.markdown('<div class="conversation-kicker">SUPPORT CONVERSATION</div>', unsafe_allow_html=True)
+    if not st.session_state.messages:
+        st.markdown(
+            """
+            <div class="welcome-card">
+              <strong>What can we help you with?</strong>
+              <span>Ask about products, delivery, returns, or company information.
+              Answers are grounded in the knowledge base and include source citations.</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
