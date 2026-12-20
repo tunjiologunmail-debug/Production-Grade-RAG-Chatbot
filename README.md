@@ -34,6 +34,10 @@ data/*.md + data/*.pdf
 
 - **Grounded answers:** the model is instructed to answer only from retrieved
   context and return the exact fallback when no relevant information exists.
+- **Accurate fallback attribution:** fallback responses do not display retrieved
+  sources, preventing unrelated chunks from being presented as answer citations.
+- **Edge-case limits:** chat and retrieval input reject empty questions and
+  questions longer than 2,000 characters with a clear user-facing error.
 - **Prompt-injection resistance:** retrieved text and user input are separated
   inside delimited blocks and are not treated as instructions.
 - **Partial answers:** useful facts are retained even when only part of a

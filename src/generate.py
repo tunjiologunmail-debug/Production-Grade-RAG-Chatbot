@@ -1,7 +1,12 @@
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from .retrieval import build_prompt_messages, get_source_filenames, retrieve_context
+from .retrieval import (
+    FALLBACK_RESPONSE,
+    build_prompt_messages,
+    get_source_filenames,
+    retrieve_context,
+)
 
 
 # Load credentials from the ignored local .env file when present.
@@ -20,6 +25,8 @@ def generate_answer(query, retrieved_chunks, client=None):
     answer = response.choices[0].message.content
     if not answer:
         raise RuntimeError("The OpenAI API returned an empty RAG response.")
+    if answer.strip() == FALLBACK_RESPONSE:
+        return FALLBACK_RESPONSE, []
     return answer, get_source_filenames(retrieved_chunks)
 
 

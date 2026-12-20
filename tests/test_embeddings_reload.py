@@ -11,7 +11,13 @@ from src.embeddings import (
     reload_vector_store,
     similarity_search,
 )
-from src.retrieval import assemble_final_prompt, build_prompt_messages, retrieve_context
+from src.retrieval import (
+    FALLBACK_RESPONSE,
+    assemble_final_prompt,
+    build_prompt_messages,
+    get_source_filenames,
+    retrieve_context,
+)
 from src.generate import (
     generate_answer,
     generate_plain_answer,
@@ -38,6 +44,13 @@ class PersistedVectorStoreReloadTest(unittest.TestCase):
 
 
 class SimilaritySearchPromptTest(unittest.TestCase):
+    def test_overlong_query_is_rejected_before_retrieval(self):
+        with patch("src.retrieval.reload_vector_store") as reload:
+            with self.assertRaisesRegex(ValueError, "too long"):
+                retrieve_context("x" * 2001)
+
+            reload.assert_not_called()
+
     def test_retrieval_requests_scored_top_three(self):
         with patch("src.retrieval.reload_vector_store") as reload:
             store = MagicMock()
@@ -120,6 +133,50 @@ class SimilaritySearchPromptTest(unittest.TestCase):
         self.assertEqual(messages[0]["role"], "system")
         self.assertIn("[Source: report.pdf]", messages[1]["content"])
 
+    def test_fallback_answer_does_not_return_irrelevant_sources(self):
+        client = MagicMock()
+        client.chat.completions.create.return_value.choices = [
+            type(
+                "Choice",
+                (),
+                {"message": type("Message", (), {"content": FALLBACK_RESPONSE})()},
+            )()
+        ]
+        chunk = SimpleNamespace(
+            page_content="The weather is not in this catalogue.",
+            metadata={"source": "/knowledge/product.md"},
+        )
+
+        answer, sources = generate_answer(
+            "What is the weather today?",
+            [(chunk, 0.1)],
+            client=client,
+        )
+
+        self.assertEqual(answer, FALLBACK_RESPONSE)
+        self.assertEqual(sources, [])
+
+    def test_source_filenames_are_unique_and_filename_only(self):
+        chunks = [
+            SimpleNamespace(
+                page_content="First fact.",
+                metadata={"source": "/knowledge/report.pdf"},
+            ),
+            SimpleNamespace(
+                page_content="Second fact.",
+                metadata={"source": "/knowledge/report.pdf"},
+            ),
+            SimpleNamespace(
+                page_content="Third fact.",
+                metadata={"source": "/knowledge/return-policy.md"},
+            ),
+        ]
+
+        self.assertEqual(
+            get_source_filenames(chunks),
+            ["report.pdf", "return-policy.md"],
+        )
+
     def test_source_description_is_added_to_system_metadata(self):
         chunk = SimpleNamespace(
             page_content="30 days for most returns.",
@@ -160,7 +217,7 @@ class SimilaritySearchPromptTest(unittest.TestCase):
             k=3,
         )
         self.assertIn("don’t have enough information", answer)
-        self.assertEqual(sources, ["support.pdf"])
+        self.assertEqual(sources, [])
 
     def test_plain_answer_does_not_include_retrieved_context(self):
         client = MagicMock()
