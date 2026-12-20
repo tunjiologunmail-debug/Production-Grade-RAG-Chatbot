@@ -11,6 +11,55 @@ retrieves facts from local Markdown and PDF documents, sends them to an OpenAI
 chat model with constrained instructions, and displays the answer with source
 filenames.
 
+## Production-readiness assessment
+
+**Verdict: production-oriented prototype, not yet fully production-grade.** The
+project demonstrates several production principles and a complete working RAG
+workflow, but it is missing the operational controls required for a reliable,
+public, or enterprise deployment.
+
+### Strengths
+
+- Grounded RAG architecture using Chroma, OpenAI embeddings, and GPT-4o-mini.
+- Prompt boundaries and constrained instructions that reduce unsupported answers
+  and prompt-injection risk.
+- Deterministic chunk IDs, repeatable ingestion, stale chunk removal, and
+  persisted vector-store reloads.
+- Input validation for empty questions and the 2,000-character query limit.
+- Source attribution and fallback responses that avoid showing irrelevant sources.
+- API and vector-store errors are surfaced to users through clear UI messages.
+- API credentials are loaded from environment variables or Streamlit secrets,
+  and the local `.env` file is ignored by Git.
+- Automated unit and Streamlit tests cover retrieval, prompt construction,
+  fallback attribution, persisted-index reload, and chat behavior.
+
+### Production-grade gaps
+
+- Dependencies in `requirements.txt` are unpinned, so builds are not fully
+  reproducible across environments.
+- There is no CI/CD workflow, automated build gate, or deployment rollback setup.
+- There is no Dockerfile, container orchestration, infrastructure configuration,
+  or health-check endpoint.
+- There is no authentication or authorization for the public Streamlit interface.
+- There is no rate limiting, usage quota, or cost control to protect against
+  repeated or abusive requests.
+- OpenAI calls lack explicit retry, timeout, circuit-breaker, and backpressure
+  policies.
+- Chroma uses local storage, which may be lost or rebuilt when the hosting
+  filesystem is reset.
+- There is no structured logging, metrics, tracing, usage reporting, or alerting.
+- The test suite does not currently measure retrieval quality, hallucination rate,
+  source accuracy, or prompt-injection resilience with a formal evaluation set.
+- There is no automated dependency, secret, or security scanning.
+- Production backup, incident-response, retention, and rollback procedures are
+  not documented.
+
+This level is suitable for a portfolio, demonstration, proof of concept, or
+controlled pilot. Before public or enterprise production use, the project should
+add reproducible dependencies and CI, authentication and quotas, persistent
+storage, timeout/retry handling, observability, security scanning, and a formal
+RAG evaluation suite.
+
 ## Architecture
 
 ```text
