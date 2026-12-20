@@ -1,5 +1,11 @@
 # Production-Grade RAG Chatbot
 
+<p align="center">
+  <img src="assets/readme-hero.svg" alt="Pat Electronics Support answers questions from a knowledge base and cites its sources" width="100%">
+</p>
+
+[Pat Electronics Support · Streamlit](https://enterprise-rag-chatbot-piz5k44jrcbdxpos9imqvv.streamlit.app/)
+
 A grounded customer-support chatbot for fictional retailer Pat Electronics. It
 retrieves facts from local Markdown and PDF documents, sends them to an OpenAI
 chat model with constrained instructions, and displays the answer with source
